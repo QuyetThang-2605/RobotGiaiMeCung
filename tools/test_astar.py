@@ -23,9 +23,11 @@ def calc_heuristic(r1, c1, r2, c2, h_type):
 
 
 def solve_astar(maze, start, goal, start_heading, h_type=0):
+    rows = len(maze)
+    cols = len(maze[0])
     sr, sc = start
     gr, gc = goal
-    if not (0 <= sr < ROWS and 0 <= sc < COLS and 0 <= gr < ROWS and 0 <= gc < COLS):
+    if not (0 <= sr < rows and 0 <= sc < cols and 0 <= gr < rows and 0 <= gc < cols):
         return {"found": False, "path": [], "explored": [], "commands": []}
     if maze[sr][sc] != 0 or maze[gr][gc] != 0:
         return {"found": False, "path": [], "explored": [], "commands": []}
@@ -33,12 +35,12 @@ def solve_astar(maze, start, goal, start_heading, h_type=0):
         return {"found": True, "path": [start], "explored": [start], "commands": []}
 
     INF = 1e9
-    g = [[INF] * COLS for _ in range(ROWS)]
-    f = [[INF] * COLS for _ in range(ROWS)]
-    h = [[calc_heuristic(r, c, gr, gc, h_type) for c in range(COLS)] for r in range(ROWS)]
-    in_open = [[False] * COLS for _ in range(ROWS)]
-    closed = [[False] * COLS for _ in range(ROWS)]
-    parent = [[None] * COLS for _ in range(ROWS)]
+    g = [[INF] * cols for _ in range(rows)]
+    f = [[INF] * cols for _ in range(rows)]
+    h = [[calc_heuristic(r, c, gr, gc, h_type) for c in range(cols)] for r in range(rows)]
+    in_open = [[False] * cols for _ in range(rows)]
+    closed = [[False] * cols for _ in range(rows)]
+    parent = [[None] * cols for _ in range(rows)]
 
     g[sr][sc] = 0.0
     f[sr][sc] = h[sr][sc]
@@ -48,8 +50,8 @@ def solve_astar(maze, start, goal, start_heading, h_type=0):
     while True:
         best_r, best_c = -1, -1
         best_f, best_h = INF, INF
-        for r in range(ROWS):
-            for c in range(COLS):
+        for r in range(rows):
+            for c in range(cols):
                 if not in_open[r][c]:
                     continue
                 if f[r][c] < best_f - 1e-5 or (abs(f[r][c] - best_f) <= 1e-5 and h[r][c] < best_h):
@@ -77,7 +79,7 @@ def solve_astar(maze, start, goal, start_heading, h_type=0):
 
         for d in range(4):
             nr, nc = best_r + DR[d], best_c + DC[d]
-            if not (0 <= nr < ROWS and 0 <= nc < COLS):
+            if not (0 <= nr < rows and 0 <= nc < cols):
                 continue
             if maze[nr][nc] != 0 or closed[nr][nc]:
                 continue
@@ -130,6 +132,8 @@ def build_commands(path, start_heading):
 
 def simulate_wheeled_robot(maze, start, start_heading, cmds):
     """Mo phong vat ly robot banh xe chay tung lenh (1 lenh TIEN = 2 buoc ma tran = 1 o phong)."""
+    rows = len(maze)
+    cols = len(maze[0])
     r, c = start
     h = start_heading
     for cmd, exp_pos, exp_h in cmds:
@@ -137,7 +141,7 @@ def simulate_wheeled_robot(maze, start, start_heading, cmds):
             for _ in range(2):
                 r += DR[h]
                 c += DC[h]
-                assert 0 <= r < ROWS and 0 <= c < COLS, f"Xe chay ra ngoai luoi tai {(r, c)}"
+                assert 0 <= r < rows and 0 <= c < cols, f"Xe chay ra ngoai luoi tai {(r, c)}"
                 assert maze[r][c] == 0, f"Xe dam vao tuong tai {(r, c)}"
                 if (r, c) == exp_pos:
                     break
@@ -166,12 +170,12 @@ def test_all():
         [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
     ]
 
-    # 1. Preset maze 11x15 (8xA4 = 5x7 rooms): Manhattan vs Euclidean + all 4 start headings
+    # 1. Preset maze 11x15 (5x7 rooms, 84.0 x 59.4 cm): Manhattan vs Euclidean + all 4 start headings
     res_m = solve_astar(preset, (1, 1), (9, 13), 1, h_type=0)
     res_e = solve_astar(preset, (1, 1), (9, 13), 1, h_type=1)
-    assert res_m["found"] and res_e["found"], "Khong tim thay duong tren me cung 8xA4 (5x7)"
+    assert res_m["found"] and res_e["found"], "Khong tim thay duong tren me cung 5x7"
     assert len(res_m["path"]) == len(res_e["path"]), "Manhattan va Euclidean phai cho cung do dai ngan nhat"
-    print(f"[PASS] Me cung 8xA4 (5x7 phong / 11x15): do dai = {(len(res_m['path'])-1)//2} o | "
+    print(f"[PASS] Me cung 5x7 (11x15 / 84.0x59.4 cm): do dai = {(len(res_m['path'])-1)//2} o | "
           f"Manhattan duyet {len(res_m['explored'])} nut | Euclidean duyet {len(res_e['explored'])} nut")
 
     for sh in range(4):
@@ -203,6 +207,29 @@ def test_all():
     assert not solve_astar(preset, (0, 0), (9, 13), 1)["found"]
     assert not solve_astar(preset, (1, 1), (0, 0), 1)["found"]
     print("[PASS] Tu choi khi Start hoac Goal nam vao o tuong (1)")
+
+    # 5b. Test Map 2 (6x6 = 13x13 theo anh mau: Start (4,0)->(9,1), Goal (1,5)->(3,11))
+    map2 = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,1,0,0,0,0,0,0,0,1],
+        [1,0,1,0,1,0,1,0,1,1,1,1,1],
+        [1,0,1,0,1,0,1,0,1,0,0,0,0],
+        [1,0,1,1,1,0,1,0,1,0,1,1,1],
+        [1,0,1,0,0,0,1,0,1,0,1,0,1],
+        [1,0,1,0,1,1,1,0,1,0,1,0,1],
+        [1,0,0,0,0,0,1,0,0,0,1,0,1],
+        [1,1,1,1,1,0,1,1,1,1,1,0,1],
+        [0,0,0,0,1,0,1,0,0,0,0,0,1],
+        [1,1,1,0,1,0,1,1,1,1,1,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    ]
+    res_m2 = solve_astar(map2, (9, 1), (3, 11), 1, h_type=0)
+    assert res_m2["found"], "Khong tim thay duong tren Map 2 (6x6)"
+    end_m2, _ = simulate_wheeled_robot(map2, (9, 1), 1, res_m2["commands"])
+    assert end_m2 == (3, 11), "Robot khong toi dich Map 2"
+    print(f"[PASS] Map 2 (6x6 dung anh mau): do dai = {(len(res_m2['path'])-1)//2} o | "
+          f"duyet {len(res_m2['explored'])} nut")
 
     # 6. Validate JS syntax inside include/web_ui.h using Node.js
     web_h = (ROOT / "include" / "web_ui.h").read_text(encoding="utf-8")

@@ -57,6 +57,8 @@ struct AStarResult {
 
 bool solveAStar(
     const uint8_t maze[MAZE_ROWS][MAZE_COLS],
+    int rows,
+    int cols,
     GridPos start,
     GridPos goal,
     Heading startHeading,

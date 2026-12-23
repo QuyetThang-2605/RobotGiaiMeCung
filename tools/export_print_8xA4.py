@@ -1,8 +1,7 @@
 """
-Xuat file PDF vector ty le that 1:1 (8 to A4 ghep 2 hang x 4 cot = 840 x 594 mm)
-khop 100% voi ban do 4x6 (ma tran 9x13) trong src/main.cpp va include/web_ui.h.
-
-Khong can thu vien ngoai (thuan Python 3).
+Xuat 2 file PDF vector ty le that 1:1 (59.4 x 59.4 cm, luoi 6x6 o = 9.9 x 9.9 cm/o):
+  1. print/map1_tuong_3d.pdf  : Map 1 (tuong dung Formex 5mm, dung 100% anh mau 6x6)
+  2. print/map2_vach_den.pdf  : Map 2 (vach den rong 20mm chay doc hanh lang + o dich den)
 """
 from pathlib import Path
 
@@ -12,30 +11,31 @@ A4_H_MM = 297.0
 A4_W_PT = A4_W_MM * MM_TO_PT
 A4_H_PT = A4_H_MM * MM_TO_PT
 
-# Ban do 5x7 phong (ma tran 11x15) dong bo 100% voi src/main.cpp
+# Ma tran 13x13 (6x6 o phong) chinh xac 100% theo anh mau
+# Start: (4,0) -> (r=9, c=1) | Goal: (1,5) -> (r=3, c=11)
 MAZE = [
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1],
-    [1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1],
-    [1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1],
-    [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1],
-    [1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1],
-    [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
-    [1, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1],
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0],
+    [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1],
+    [1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1],
+    [1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1],
+    [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1],
+    [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1],
+    [0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
+    [1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ]
 
-ROOMS_Y = 5
-ROOMS_X = 7
+ROOMS = 6
 MAZE_R = len(MAZE)
 MAZE_C = len(MAZE[0])
-MAP_W_MM = 4 * A4_W_MM  # 840.0 mm
-MAP_H_MM = 2 * A4_H_MM  # 594.0 mm
-CELL_W_MM = MAP_W_MM / ROOMS_X  # 120.0 mm
-CELL_H_MM = MAP_H_MM / ROOMS_Y  # 118.8 mm
-WALL_THICK_MM = 5.0  # Chuan do day tam Formex 5mm
+MAP_SIZE_MM = 594.0            # 59.4 x 59.4 cm
+CELL_MM = MAP_SIZE_MM / ROOMS  # 99.0 mm/o
+WALL_MM = 5.0                  # Do day tam Formex 5 mm (Map 1)
+LINE_MM = 20.0                 # Do rong vach den 20 mm (Map 2)
 
 
 def esc_pdf_text(s: str) -> str:
@@ -43,8 +43,6 @@ def esc_pdf_text(s: str) -> str:
 
 
 class SimplePDF:
-    """Trinh tao PDF vector 1.4 thuan Python, do chinh xac tung milimet."""
-
     def __init__(self):
         self.pages = []
 
@@ -58,9 +56,8 @@ class SimplePDF:
             objs.append(data)
             return len(objs)
 
-        # 1: Catalog, 2: Pages (placeholder), 3: Font Helvetica, 4: Font Helvetica-Bold
         add_obj(b"<< /Type /Catalog /Pages 2 0 R >>")
-        add_obj(b"")  # placeholder for /Pages
+        add_obj(b"")
         add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
         add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
 
@@ -79,9 +76,7 @@ class SimplePDF:
             )
             page_refs.append(f"{page_id} 0 R")
 
-        objs[1] = (
-            f"<< /Type /Pages /Kids [{' '.join(page_refs)}] /Count {len(page_refs)} >>"
-        ).encode("latin-1")
+        objs[1] = f"<< /Type /Pages /Kids [{' '.join(page_refs)}] /Count {len(page_refs)} >>".encode("latin-1")
 
         out = bytearray(b"%PDF-1.4\n")
         offsets = [0]
@@ -106,7 +101,6 @@ class SimplePDF:
 
 
 def draw_rect_mm(cmds, x_mm, y_top_mm, w_mm, h_mm, fill_rgb=None, stroke_rgb=None, lw_mm=0.3):
-    """Ve hinh chu nhat voi goc (0,0) o goc TREN-TRAI cua trang A4."""
     x = x_mm * MM_TO_PT
     y = (A4_H_MM - y_top_mm - h_mm) * MM_TO_PT
     w = w_mm * MM_TO_PT
@@ -145,194 +139,229 @@ def draw_text_mm(cmds, x_mm, y_top_mm, text, size_pt=10, bold=False, rgb=(0, 0, 
     )
 
 
-def build_overview_page(dark_mode: bool) -> list[str]:
-    """Trang 1: So do huong dan ghep 8 to A4 (2 hang x 4 cot = 840 x 594 mm)."""
+def build_map1_overview() -> list[str]:
     cmds = []
-    draw_text_mm(cmds, 18, 24, "SO DO GHEP SA BAN ME CUNG 8 TO A4 (TY LE 1:1)", 14, bold=True)
-    draw_text_mm(
-        cmds, 18, 33,
-        "Kich thuoc tong: 84.0 x 59.4 cm | Luoi: 5 x 7 o (12.0 x 11.88 cm/o) | Tuong Formex: 5 mm",
-        9.5, rgb=(0.25, 0.25, 0.25),
-    )
-    draw_text_mm(
-        cmds, 18, 40,
-        "LUU Y KHI IN: Chon 'Actual Size / 100%' (KHONG chon Fit to Page), kho giay A4 Doc (Portrait).",
-        9.5, bold=True, rgb=(0.82, 0.1, 0.12),
-    )
+    draw_text_mm(cmds, 18, 24, "BAN VE SA BAN ME CUNG - MAP 1: TUONG 3D (TY LE 1:1)", 13.5, bold=True)
+    draw_text_mm(cmds, 18, 33, "Kich thuoc tong: 59.4 x 59.4 cm | Luoi: 6 x 6 o (9.9 x 9.9 cm/o) | Tuong Formex: 5 mm", 9.5, rgb=(0.25, 0.25, 0.25))
+    draw_text_mm(cmds, 18, 40, "LUU Y KHI IN: Chon 'Actual Size / 100%' (KHONG chon Fit to Page), kho giay A4 Doc (Portrait).", 9.5, bold=True, rgb=(0.82, 0.1, 0.12))
 
-    # Ve mini preview ty le 1:5 (840mm -> 168mm, 594mm -> 118.8mm)
-    ox, oy = 21.0, 56.0
-    scale = 0.20  # 1 mm that = 0.20 mm tren trang overview
-    pw = MAP_W_MM * scale
-    ph = MAP_H_MM * scale
+    ox, oy, scale = 30.0, 54.0, 0.24
+    ps = MAP_SIZE_MM * scale
+    draw_rect_mm(cmds, ox, oy, ps, ps, fill_rgb=(1, 1, 1), stroke_rgb=(0.8, 0.8, 0.8), lw_mm=0.3)
 
-    bg = (0.04, 0.04, 0.05) if dark_mode else (0.98, 0.98, 0.98)
-    draw_rect_mm(cmds, ox, oy, pw, ph, fill_rgb=bg, stroke_rgb=(0.2, 0.2, 0.2), lw_mm=0.4)
-
-    # Ve ranh gioi 8 to A4
     for sr in range(2):
-        for sc in range(4):
+        for sc in range(3):
             sx = ox + sc * A4_W_MM * scale
             sy = oy + sr * A4_H_MM * scale
-            sw = A4_W_MM * scale
+            sw = min(A4_W_MM, MAP_SIZE_MM - sc * A4_W_MM) * scale
             sh = A4_H_MM * scale
-            draw_rect_mm(cmds, sx, sy, sw, sh, stroke_rgb=(0.35, 0.55, 0.85), lw_mm=0.35)
-            page_num = sr * 4 + sc + 2
-            lbl_col = (0.65, 0.80, 1.0) if dark_mode else (0.15, 0.35, 0.65)
-            draw_text_mm(cmds, sx + 3, sy + 7, f"Trang {page_num} (R{sr+1}-C{sc+1})", 7.5, bold=True, rgb=lbl_col)
+            draw_rect_mm(cmds, sx, sy, sw, sh, stroke_rgb=(0.55, 0.70, 0.90), lw_mm=0.3)
+            p = sr * 3 + sc + 2
+            draw_text_mm(cmds, sx + 2, sy + 6, f"Trang {p} (R{sr+1}-C{sc+1})", 7.0, bold=True, rgb=(0.2, 0.4, 0.7))
 
-    # Ve tuong me cung thu nho
-    wall_rgb = (0.88, 0.11, 0.14)
     for r in range(0, MAZE_R, 2):
-        y = oy + (r / 2) * CELL_H_MM * scale
+        y = oy + (r / 2) * CELL_MM * scale
         for c in range(1, MAZE_C, 2):
             if MAZE[r][c] == 1:
-                x1 = ox + ((c - 1) / 2) * CELL_W_MM * scale
-                draw_line_mm(cmds, x1, y, x1 + CELL_W_MM * scale, y, wall_rgb, lw_mm=1.1)
+                x1 = ox + ((c - 1) / 2) * CELL_MM * scale
+                draw_line_mm(cmds, x1, y, x1 + CELL_MM * scale, y, (0.08, 0.10, 0.14), lw_mm=2.0)
     for r in range(1, MAZE_R, 2):
-        y1 = oy + ((r - 1) / 2) * CELL_H_MM * scale
+        y1 = oy + ((r - 1) / 2) * CELL_MM * scale
         for c in range(0, MAZE_C, 2):
             if MAZE[r][c] == 1:
-                x = ox + (c / 2) * CELL_W_MM * scale
-                draw_line_mm(cmds, x, y1, x, y1 + CELL_H_MM * scale, wall_rgb, lw_mm=1.1)
+                x = ox + (c / 2) * CELL_MM * scale
+                draw_line_mm(cmds, x, y1, x, y1 + CELL_MM * scale, (0.08, 0.10, 0.14), lw_mm=2.0)
 
-    # Start & Goal
-    draw_text_mm(cmds, ox + CELL_W_MM * 0.42 * scale, oy + CELL_H_MM * 0.58 * scale, "S", 11, bold=True, rgb=(0.05, 0.65, 0.92))
-    draw_text_mm(cmds, ox + CELL_W_MM * (ROOMS_X - 0.58) * scale, oy + CELL_H_MM * (ROOMS_Y - 0.42) * scale, "G", 11, bold=True, rgb=(0.95, 0.62, 0.05))
+    draw_text_mm(cmds, ox + 0.4 * CELL_MM * scale, oy + 4.58 * CELL_MM * scale, "S", 11, bold=True, rgb=(0.05, 0.65, 0.92))
+    draw_text_mm(cmds, ox + 5.4 * CELL_MM * scale, oy + 1.58 * CELL_MM * scale, "G", 11, bold=True, rgb=(0.90, 0.50, 0.05))
 
-    # Bang thong so thi cong
-    ty = oy + ph + 16
-    lines = [
-        "HUONG DAN THI CONG SA BAN:",
-        "1. In Trang 2 den Trang 9 o che do 100% (Actual Size), giay A4 doc (210 x 297 mm).",
-        "2. Dan ghep thanh 2 hang x 4 cot theo dung so Trang 2..9 nhu so do phia tren.",
-        "3. Vach do day dung 5 mm la vi tri dan tuong Formex 5 mm (cao 5 - 7 cm).",
-        "4. Dat robot banh xe (khung ~8 x 8 cm) tai o S (0,0), quay mat ve huong Dong (sang phai).",
-        "5. Ket noi Wi-Fi 'MazeRobot-S3' (pass: 12345678), mo http://192.168.4.1 de chay A*.",
-    ]
-    for i, line in enumerate(lines):
+    ty = oy + ps + 14
+    for i, line in enumerate([
+        "HUONG DAN THI CONG MAP 1 (TUONG DUNG FORMEX 5 MM):",
+        "1. In Trang 2 den Trang 7 o che do 100% (Actual Size), dan ghep 2 hang x 3 cot (59.4 x 59.4 cm).",
+        "2. Dan tuong Formex 5 mm (cao 5 cm) dung theo cac vach den 5 mm tren giay.",
+        "3. Dat robot tai o S (4,0) huong Dong; tren Web UI chon 'Tuong 3D' -> 'Tim duong A*' -> 'Chay Robot'.",
+    ]):
         draw_text_mm(cmds, 18, ty + i * 7.5, line, 9.5, bold=(i == 0), rgb=(0.1, 0.1, 0.1))
-
     return cmds
 
 
-def build_tile_page(sheet_r: int, sheet_c: int, dark_mode: bool) -> list[str]:
-    """Tao 1 trang A4 ty le that 1:1 cho o to giay (sheet_r in 0..1, sheet_c in 0..3)."""
-    cmds = []
-    # Clip toan bo ve trong dung trang A4
-    cmds.append("q")
-    cmds.append(f"0 0 {A4_W_PT:.2f} {A4_H_PT:.2f} re W n")
+def build_map1_tile(sr: int, sc: int) -> list[str]:
+    cmds = ["q", f"0 0 {A4_W_PT:.2f} {A4_H_PT:.2f} re W n"]
+    ox, oy = sc * A4_W_MM, sr * A4_H_MM
+    half_w = WALL_MM / 2.0
 
-    if dark_mode:
-        draw_rect_mm(cmds, 0, 0, A4_W_MM, A4_H_MM, fill_rgb=(0.03, 0.035, 0.045))
-
-    ox = sheet_c * A4_W_MM  # Toa do X toan cuc cua mep trai to A4 nay (mm)
-    oy = sheet_r * A4_H_MM  # Toa do Y toan cuc cua mep tren to A4 nay (mm)
-
-    # 1. Luoi mo chia o + dau '+' tam o (giup dat robot & can chinh 14.0 x 14.85 cm)
-    grid_rgb = (0.16, 0.18, 0.22) if dark_mode else (0.85, 0.87, 0.90)
-    cross_rgb = (0.28, 0.32, 0.40) if dark_mode else (0.65, 0.68, 0.72)
-
-    for rx in range(ROOMS_X + 1):
-        gx = rx * CELL_W_MM - ox
+    for rx in range(ROOMS + 1):
+        gx = rx * CELL_MM - ox
         if -1 <= gx <= A4_W_MM + 1:
-            draw_line_mm(cmds, gx, 0, gx, A4_H_MM, grid_rgb, lw_mm=0.25, dash=(2.0, 2.0))
-    for ry in range(ROOMS_Y + 1):
-        gy = ry * CELL_H_MM - oy
+            draw_line_mm(cmds, gx, 0, gx, A4_H_MM, (0.88, 0.90, 0.92), lw_mm=0.25, dash=(2.0, 2.0))
+    for ry in range(ROOMS + 1):
+        gy = ry * CELL_MM - oy
         if -1 <= gy <= A4_H_MM + 1:
-            draw_line_mm(cmds, 0, gy, A4_W_MM, gy, grid_rgb, lw_mm=0.25, dash=(2.0, 2.0))
+            draw_line_mm(cmds, 0, gy, A4_W_MM, gy, (0.88, 0.90, 0.92), lw_mm=0.25, dash=(2.0, 2.0))
 
-    for ry in range(ROOMS_Y):
-        for rx in range(ROOMS_X):
-            cx = (rx + 0.5) * CELL_W_MM - ox
-            cy = (ry + 0.5) * CELL_H_MM - oy
-            if -15 <= cx <= A4_W_MM + 15 and -15 <= cy <= A4_H_MM + 15:
-                draw_line_mm(cmds, cx - 5, cy, cx + 5, cy, cross_rgb, lw_mm=0.3)
-                draw_line_mm(cmds, cx, cy - 5, cx, cy + 5, cross_rgb, lw_mm=0.3)
-                txt_rgb = (0.35, 0.40, 0.48) if dark_mode else (0.55, 0.58, 0.62)
-                draw_text_mm(cmds, cx + 6, cy + 3, f"({ry},{rx})", 8.5, rgb=txt_rgb)
-
-    # 2. Ve cac doan tuong do day dung 5 mm (vi tri dan tuong Formex 5 mm)
-    wall_rgb = (0.88, 0.11, 0.14)
-    half_w = WALL_THICK_MM / 2.0
-
-    # Tuong ngang (hang chan, cot le)
+    wall_rgb = (0.08, 0.10, 0.14)
     for r in range(0, MAZE_R, 2):
-        gy = (r / 2) * CELL_H_MM
-        # Giu tuong bao ngoai nam tron ben trong mep giay
-        if r == 0:
-            y_top = 0.0
-        elif r == MAZE_R - 1:
-            y_top = MAP_H_MM - WALL_THICK_MM
-        else:
-            y_top = gy - half_w
-
+        gy = (r / 2) * CELL_MM
+        y_top = 0.0 if r == 0 else ((MAP_SIZE_MM - WALL_MM) if r == MAZE_R - 1 else gy - half_w)
         for c in range(1, MAZE_C, 2):
             if MAZE[r][c] == 1:
-                x1 = ((c - 1) / 2) * CELL_W_MM - half_w
-                w = CELL_W_MM + WALL_THICK_MM
-                lx = x1 - ox
-                ly = y_top - oy
-                if lx + w >= 0 and lx <= A4_W_MM and ly + WALL_THICK_MM >= 0 and ly <= A4_H_MM:
-                    draw_rect_mm(cmds, lx, ly, w, WALL_THICK_MM, fill_rgb=wall_rgb)
+                x1 = ((c - 1) / 2) * CELL_MM - half_w
+                w = CELL_MM + WALL_MM
+                lx, ly = x1 - ox, y_top - oy
+                if lx + w >= 0 and lx <= A4_W_MM and ly + WALL_MM >= 0 and ly <= A4_H_MM:
+                    draw_rect_mm(cmds, lx, ly, w, WALL_MM, fill_rgb=wall_rgb)
 
-    # Tuong doc (hang le, cot chan)
     for r in range(1, MAZE_R, 2):
-        y1 = ((r - 1) / 2) * CELL_H_MM - half_w
-        h = CELL_H_MM + WALL_THICK_MM
+        y1 = ((r - 1) / 2) * CELL_MM - half_w
+        h = CELL_MM + WALL_MM
         for c in range(0, MAZE_C, 2):
             if MAZE[r][c] == 1:
-                gx = (c / 2) * CELL_W_MM
-                if c == 0:
-                    x_left = 0.0
-                elif c == MAZE_C - 1:
-                    x_left = MAP_W_MM - WALL_THICK_MM
-                else:
-                    x_left = gx - half_w
-                lx = x_left - ox
-                ly = y1 - oy
-                if lx + WALL_THICK_MM >= 0 and lx <= A4_W_MM and ly + h >= 0 and ly <= A4_H_MM:
-                    draw_rect_mm(cmds, lx, ly, WALL_THICK_MM, h, fill_rgb=wall_rgb)
+                gx = (c / 2) * CELL_MM
+                x_left = 0.0 if c == 0 else ((MAP_SIZE_MM - WALL_MM) if c == MAZE_C - 1 else gx - half_w)
+                lx, ly = x_left - ox, y1 - oy
+                if lx + WALL_MM >= 0 and lx <= A4_W_MM and ly + h >= 0 and ly <= A4_H_MM:
+                    draw_rect_mm(cmds, lx, ly, WALL_MM, h, fill_rgb=wall_rgb)
 
-    # 3. Ky hieu Start (0,0) va Goal (4,6)
-    if sheet_r == 0 and sheet_c == 0:
-        sx = 0.5 * CELL_W_MM - ox
-        sy = 0.5 * CELL_H_MM - oy
-        draw_rect_mm(cmds, sx - 18, sy - 18, 36, 36, stroke_rgb=(0.05, 0.65, 0.92), lw_mm=1.0)
-        draw_text_mm(cmds, sx - 9, sy + 7, "S", 28, bold=True, rgb=(0.05, 0.65, 0.92))
-        draw_text_mm(cmds, sx - 14, sy + 16, "START", 8.5, bold=True, rgb=(0.05, 0.65, 0.92))
+    sx, sy = 0.5 * CELL_MM - ox, 4.5 * CELL_MM - oy
+    if 0 <= sx <= A4_W_MM and 0 <= sy <= A4_H_MM:
+        draw_rect_mm(cmds, sx - 15, sy - 15, 30, 30, stroke_rgb=(0.05, 0.65, 0.92), lw_mm=1.0)
+        draw_text_mm(cmds, sx - 8, sy + 7, "S", 24, bold=True, rgb=(0.05, 0.65, 0.92))
 
-    if sheet_r == 1 and sheet_c == 3:
-        gx = (ROOMS_X - 0.5) * CELL_W_MM - ox
-        gy = (ROOMS_Y - 0.5) * CELL_H_MM - oy
-        draw_rect_mm(cmds, gx - 18, gy - 18, 36, 36, stroke_rgb=(0.95, 0.62, 0.05), lw_mm=1.0)
-        draw_text_mm(cmds, gx - 10, gy + 7, "G", 28, bold=True, rgb=(0.95, 0.62, 0.05))
-        draw_text_mm(cmds, gx - 12, gy + 16, "GOAL", 8.5, bold=True, rgb=(0.95, 0.62, 0.05))
+    gx, gy = 5.5 * CELL_MM - ox, 1.5 * CELL_MM - oy
+    if 0 <= gx <= A4_W_MM and 0 <= gy <= A4_H_MM:
+        draw_rect_mm(cmds, gx - 15, gy - 15, 30, 30, stroke_rgb=(0.90, 0.50, 0.05), lw_mm=1.0)
+        draw_text_mm(cmds, gx - 9, gy + 7, "G", 24, bold=True, rgb=(0.90, 0.50, 0.05))
 
-    # 4. Nhan so to giay nho o goc (de ghep khong bi nham)
-    page_num = sheet_r * 4 + sheet_c + 2
-    lbl_rgb = (0.45, 0.50, 0.58) if dark_mode else (0.45, 0.45, 0.45)
-    draw_text_mm(
-        cmds, 8, A4_H_MM - 8,
-        f"A4 #{page_num - 1}/8  [Hang {sheet_r+1} - Cot {sheet_c+1}]  |  100% Scale (840 x 594 mm)",
-        7.5, rgb=lbl_rgb,
-    )
-
+    p = sr * 3 + sc + 1
+    draw_text_mm(cmds, 8, A4_H_MM - 8, f"MAP 1 (TUONG 3D) - Manh #{p}/6 [Hang {sr+1} - Cot {sc+1}] | 100% Scale (594 x 594 mm)", 7.5, rgb=(0.45, 0.45, 0.45))
     cmds.append("Q")
     return cmds
 
 
-def export_pdf(filename: str, dark_mode: bool):
-    pdf = SimplePDF()
-    pdf.add_page(build_overview_page(dark_mode))
+def build_map2_overview() -> list[str]:
+    cmds = []
+    draw_text_mm(cmds, 18, 24, "BAN VE SA BAN ME CUNG - MAP 2: VACH DEN (TY LE 1:1)", 13.5, bold=True)
+    draw_text_mm(cmds, 18, 33, "Kich thuoc tong: 59.4 x 59.4 cm | Luoi: 6 x 6 o (9.9 x 9.9 cm/o) | Vach den: 20 mm", 9.5, rgb=(0.25, 0.25, 0.25))
+    draw_text_mm(cmds, 18, 40, "LUU Y KHI IN: Chon 'Actual Size / 100%' (KHONG chon Fit to Page), kho giay A4 Doc (Portrait).", 9.5, bold=True, rgb=(0.82, 0.1, 0.12))
+
+    ox, oy, scale = 30.0, 54.0, 0.24
+    ps = MAP_SIZE_MM * scale
+    draw_rect_mm(cmds, ox, oy, ps, ps, fill_rgb=(1, 1, 1), stroke_rgb=(0.8, 0.8, 0.8), lw_mm=0.3)
+
     for sr in range(2):
-        for sc in range(4):
-            pdf.add_page(build_tile_page(sr, sc, dark_mode))
-    out_path = Path(__file__).resolve().parent.parent / "print" / filename
-    pdf.save(out_path)
-    print(f"[OK] Da xuat: {out_path} ({out_path.stat().st_size:,} bytes, {len(pdf.pages)} trang)")
+        for sc in range(3):
+            sx = ox + sc * A4_W_MM * scale
+            sy = oy + sr * A4_H_MM * scale
+            sw = min(A4_W_MM, MAP_SIZE_MM - sc * A4_W_MM) * scale
+            sh = A4_H_MM * scale
+            draw_rect_mm(cmds, sx, sy, sw, sh, stroke_rgb=(0.55, 0.70, 0.90), lw_mm=0.3)
+            p = sr * 3 + sc + 2
+            draw_text_mm(cmds, sx + 2, sy + 6, f"Trang {p} (R{sr+1}-C{sc+1})", 7.0, bold=True, rgb=(0.2, 0.4, 0.7))
+
+    black = (0.05, 0.05, 0.06)
+    for r in range(1, MAZE_R, 2):
+        cy = oy + ((r - 1) / 2 + 0.5) * CELL_MM * scale
+        for c in range(2, MAZE_C - 1, 2):
+            if MAZE[r][c] == 0:
+                x1 = ox + ((c - 2) / 2 + 0.5) * CELL_MM * scale
+                x2 = ox + (c / 2 + 0.5) * CELL_MM * scale
+                draw_line_mm(cmds, x1, cy, x2, cy, black, lw_mm=2.4)
+    for r in range(2, MAZE_R - 1, 2):
+        y1 = oy + ((r - 2) / 2 + 0.5) * CELL_MM * scale
+        y2 = oy + (r / 2 + 0.5) * CELL_MM * scale
+        for c in range(1, MAZE_C, 2):
+            if MAZE[r][c] == 0:
+                cx = ox + ((c - 1) / 2 + 0.5) * CELL_MM * scale
+                draw_line_mm(cmds, cx, y1, cx, y2, black, lw_mm=2.4)
+
+    gx, gy = ox + 5.5 * CELL_MM * scale, oy + 1.5 * CELL_MM * scale
+    draw_rect_mm(cmds, gx - 6, gy - 6, 12, 12, fill_rgb=black)
+    draw_text_mm(cmds, ox + 0.35 * CELL_MM * scale, oy + 4.58 * CELL_MM * scale, "S", 10, bold=True, rgb=(0.05, 0.65, 0.92))
+    draw_text_mm(cmds, gx - 2.5, gy + 2.5, "G", 9, bold=True, rgb=(1, 1, 1))
+
+    ty = oy + ps + 14
+    for i, line in enumerate([
+        "HUONG DAN SU DUNG MAP 2 (VACH DEN 20 MM DUA THEO CUNG BO CUC 6x6):",
+        "1. In Trang 2 den Trang 7 o che do 100% (Actual Size), dan ghep 2 hang x 3 cot (59.4 x 59.4 cm).",
+        "2. Dat robot tai o S (4,0) huong Dong; tren Web UI chon 'Vach den' -> 'Tim duong A*' -> 'Chay Robot'.",
+    ]):
+        draw_text_mm(cmds, 18, ty + i * 7.5, line, 9.5, bold=(i == 0), rgb=(0.1, 0.1, 0.1))
+    return cmds
+
+
+def build_map2_tile(sr: int, sc: int) -> list[str]:
+    cmds = ["q", f"0 0 {A4_W_PT:.2f} {A4_H_PT:.2f} re W n"]
+    ox, oy = sc * A4_W_MM, sr * A4_H_MM
+    half_lw = LINE_MM / 2.0
+
+    for rx in range(ROOMS + 1):
+        gx = rx * CELL_MM - ox
+        if -1 <= gx <= A4_W_MM + 1:
+            draw_line_mm(cmds, gx, 0, gx, A4_H_MM, (0.88, 0.90, 0.92), lw_mm=0.25, dash=(2.0, 2.0))
+    for ry in range(ROOMS + 1):
+        gy = ry * CELL_MM - oy
+        if -1 <= gy <= A4_H_MM + 1:
+            draw_line_mm(cmds, 0, gy, A4_W_MM, gy, (0.88, 0.90, 0.92), lw_mm=0.25, dash=(2.0, 2.0))
+
+    black = (0.05, 0.05, 0.06)
+    for r in range(1, MAZE_R, 2):
+        cy = ((r - 1) / 2 + 0.5) * CELL_MM
+        for c in range(2, MAZE_C - 1, 2):
+            if MAZE[r][c] == 0:
+                x1 = ((c - 2) / 2 + 0.5) * CELL_MM - half_lw
+                w = CELL_MM + LINE_MM
+                lx, ly = x1 - ox, (cy - half_lw) - oy
+                if lx + w >= 0 and lx <= A4_W_MM and ly + LINE_MM >= 0 and ly <= A4_H_MM:
+                    draw_rect_mm(cmds, lx, ly, w, LINE_MM, fill_rgb=black)
+
+    for r in range(2, MAZE_R - 1, 2):
+        y1 = ((r - 2) / 2 + 0.5) * CELL_MM - half_lw
+        h = CELL_MM + LINE_MM
+        for c in range(1, MAZE_C, 2):
+            if MAZE[r][c] == 0:
+                cx = ((c - 1) / 2 + 0.5) * CELL_MM
+                lx, ly = (cx - half_lw) - ox, y1 - oy
+                if lx + LINE_MM >= 0 and lx <= A4_W_MM and ly + h >= 0 and ly <= A4_H_MM:
+                    draw_rect_mm(cmds, lx, ly, LINE_MM, h, fill_rgb=black)
+
+    sx, sy = 0.5 * CELL_MM - ox, 4.5 * CELL_MM - oy
+    if 0 <= sx <= A4_W_MM and 0 <= sy <= A4_H_MM:
+        draw_rect_mm(cmds, sx - 16, sy - 16, 32, 32, fill_rgb=(1, 1, 1), stroke_rgb=(0.05, 0.65, 0.92), lw_mm=1.2)
+        draw_text_mm(cmds, sx - 8, sy + 7, "S", 24, bold=True, rgb=(0.05, 0.65, 0.92))
+
+    gx, gy = 5.5 * CELL_MM - ox, 1.5 * CELL_MM - oy
+    if 0 <= gx <= A4_W_MM and 0 <= gy <= A4_H_MM:
+        draw_rect_mm(cmds, gx - 30, gy - 30, 60, 60, fill_rgb=black)
+        draw_text_mm(cmds, gx - 9, gy + 8, "G", 26, bold=True, rgb=(1, 1, 1))
+
+    p = sr * 3 + sc + 1
+    draw_text_mm(cmds, 8, A4_H_MM - 8, f"MAP 2 (VACH DEN) - Manh #{p}/6 [Hang {sr+1} - Cot {sc+1}] | 100% Scale (594 x 594 mm)", 7.5, rgb=(0.45, 0.45, 0.45))
+    cmds.append("Q")
+    return cmds
+
+
+def export_all():
+    out_dir = Path(__file__).resolve().parent.parent / "print"
+
+    p1 = SimplePDF()
+    p1.add_page(build_map1_overview())
+    for sr in range(2):
+        for sc in range(3):
+            p1.add_page(build_map1_tile(sr, sc))
+    f1 = out_dir / "map1_tuong_3d.pdf"
+    p1.save(f1)
+    print(f"[OK] {f1} ({f1.stat().st_size:,} bytes, {len(p1.pages)} trang)")
+
+    p2 = SimplePDF()
+    p2.add_page(build_map2_overview())
+    for sr in range(2):
+        for sc in range(3):
+            p2.add_page(build_map2_tile(sr, sc))
+    f2 = out_dir / "map2_vach_den.pdf"
+    p2.save(f2)
+    print(f"[OK] {f2} ({f2.stat().st_size:,} bytes, {len(p2.pages)} trang)")
 
 
 if __name__ == "__main__":
-    export_pdf("maze_8xA4_white_print.pdf", dark_mode=False)
-    export_pdf("maze_8xA4_black_micromouse.pdf", dark_mode=True)
+    export_all()

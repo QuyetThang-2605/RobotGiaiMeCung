@@ -29,18 +29,18 @@ HTML_PAGE = load_web_ui_html()
 
 state_lock = threading.Lock()
 state = {
-    "maze": [[0] * COLS for _ in range(ROWS)],
-    "start": (1, 1),
-    "goal": (ROWS - 2, COLS - 2),
+    "maze": [[0] * 13 for _ in range(13)],
+    "start": (9, 1),
+    "goal": (3, 11),
     "start_heading": 1,
-    "robot_r": 1,
+    "robot_r": 9,
     "robot_c": 1,
     "robot_h": 1,
     "plan": None,
     "running": False,
     "finished": False,
     "cmd_idx": 0,
-    "sl": 185, "sr": 185, "st": 165, "tc": 400, "t90": 260, "t180": 510,
+    "sl": 185, "sr": 185, "st": 165, "tc": 340, "t90": 260, "t180": 510,
 }
 
 
@@ -106,6 +106,8 @@ class Handler(BaseHTTPRequestHandler):
                     "imu": False,
                     "tof": False,
                     "yaw": 0.0,
+                    "ir": 4,
+                    "lineMode": True,
                     "sl": state["sl"], "sr": state["sr"], "st": state["st"],
                     "tc": state["tc"], "t90": state["t90"], "t180": state["t180"],
                 })
@@ -117,25 +119,28 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(parsed.query)
 
         if parsed.path == "/api/solve":
+            rows = int(q.get("rows", [ROWS])[0])
+            cols = int(q.get("cols", [COLS])[0])
             grid = q.get("grid", [""])[0]
-            sr = int(q.get("sr", [0])[0])
-            sc = int(q.get("sc", [0])[0])
-            gr = int(q.get("gr", [ROWS - 1])[0])
-            gc = int(q.get("gc", [COLS - 1])[0])
+            sr = int(q.get("sr", [1])[0])
+            sc = int(q.get("sc", [1])[0])
+            gr = int(q.get("gr", [rows - 2])[0])
+            gc = int(q.get("gc", [cols - 2])[0])
             hd = int(q.get("hd", [1])[0])
             h_type = int(q.get("h", [0])[0])
 
-            maze = [[0] * COLS for _ in range(ROWS)]
-            if len(grid) == ROWS * COLS:
-                for r in range(ROWS):
-                    for c in range(COLS):
-                        maze[r][c] = 1 if grid[r * COLS + c] == "1" else 0
+            maze = [[0] * cols for _ in range(rows)]
+            if len(grid) == rows * cols:
+                for r in range(rows):
+                    for c in range(cols):
+                        maze[r][c] = 1 if grid[r * cols + c] == "1" else 0
 
             t0 = time.perf_counter_ns()
             res = solve_astar(maze, (sr, sc), (gr, gc), hd, h_type)
             dt_us = max(1, (time.perf_counter_ns() - t0) // 1000)
 
             with state_lock:
+                state["line_mode"] = (q.get("mode", ["wall3d"])[0] == "line")
                 state["running"] = False
                 state["finished"] = False
                 state["maze"] = maze
@@ -178,8 +183,24 @@ class Handler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/api/stop":
             with state_lock:
+                state["line_mode"] = (q.get("mode", ["wall3d"])[0] == "line")
                 state["running"] = False
             print("[SIM-ROBOT] DUNG KHAN CAP!")
+            self._send_json({"ok": True})
+
+        elif parsed.path == "/api/reset":
+            with state_lock:
+                state["line_mode"] = (q.get("mode", ["wall3d"])[0] == "line")
+                state["running"] = False
+                state["finished"] = False
+                state["plan"] = None
+                state["cmd_idx"] = 0
+                state["start"] = (9, 1)
+                state["goal"] = (3, 11)
+                state["robot_r"] = 9
+                state["robot_c"] = 1
+                state["robot_h"] = state["start_heading"]
+            print("[SIM-ROBOT] RESET VE TRANG THAI BAN DAU!")
             self._send_json({"ok": True})
 
         elif parsed.path == "/api/test":

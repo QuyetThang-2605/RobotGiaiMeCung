@@ -56,6 +56,14 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(
   .mode-text.sim { color: #eab308; }
   .mode-text.real { color: var(--run); }
 
+  .btn-reset {
+    background: var(--control); color: var(--text);
+    border: 1px solid var(--line-strong); border-radius: 5px;
+    font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+    padding: 5px 11px; cursor: pointer;
+  }
+  .btn-reset:hover { background: var(--control-hover); }
+
   .btn-estop {
     background: transparent; color: #f87171;
     border: 1px solid #5c1c22; border-radius: 5px;
@@ -108,10 +116,10 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(
     display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
   .canvas-frame {
-    width: 100%; max-width: 680px;
-    aspect-ratio: 840 / 594;
-    border-radius: 6px; overflow: hidden; background: #000;
-    border: 1px solid rgba(225, 29, 46, 0.45);
+    height: 100%; max-height: 520px; max-width: 520px;
+    width: auto; aspect-ratio: 1;
+    border-radius: 6px; overflow: hidden; background: #f8fafc;
+    border: 1px solid var(--line-strong);
   }
   @media (max-width: 920px) { .canvas-frame { width: 100%; height: auto; } }
   canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
@@ -234,17 +242,31 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(
     padding: 6px 8px; background: var(--bg); border: 1px solid var(--line);
     border-radius: 4px; margin-bottom: 8px;
   }
+  .ir-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; padding: 6px 8px; margin-bottom: 8px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+  }
+  .ir-dots { display: flex; gap: 6px; }
+  .ir-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 1px solid var(--line-strong); background: #14171f;
+    display: inline-block;
+  }
+  .ir-dot.on { background: var(--run); border-color: var(--run); }
 </style>
 </head>
 <body>
 <div class="shell">
   <header class="header">
     <div class="brand">
-      <span class="brand-name">ESP32-S3 · Mê cung A*</span>
-      <span class="brand-meta">84.0 × 59.4 cm (8×A4) · 5×7 ô</span>
+      <span class="brand-name">Robot Giải Mê Cung A*</span>
+      <span class="brand-meta">ESP32-S3</span>
     </div>
     <div class="header-right">
       <span id="modeBadge" class="mode-text"><span>...</span></span>
+      <button class="btn-reset" onclick="resetAll()">↻ Reset</button>
       <button class="btn-estop" onclick="stopRobot()">Dừng khẩn</button>
     </div>
   </header>
@@ -253,15 +275,12 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(
     <section class="stage">
       <div class="stage-head">
         <div class="seg">
-          <button id="toolWall" class="active" onclick="setTool('wall')">Tường</button>
-          <button id="toolStart" onclick="setTool('start')">Start</button>
-          <button id="toolGoal" onclick="setTool('goal')">Goal</button>
+          <button id="toolStart" class="active" onclick="setTool('start')">Đặt S</button>
+          <button id="toolGoal" onclick="setTool('goal')">Đặt G</button>
         </div>
         <div class="toolbar-right">
-          <button class="btn-ghost" onclick="loadPreset('classic')">Mẫu</button>
-          <button class="btn-ghost" onclick="loadPreset('micromouse')">Đích tâm</button>
-          <button class="btn-ghost" onclick="generateRandomMaze()">Ngẫu nhiên</button>
-          <button class="btn-ghost" onclick="clearMaze()">Xóa</button>
+          <button class="btn-ghost" onclick="resetPositions(false)">Mặc định</button>
+          <button class="btn-ghost" onclick="resetPositions(true)">Đích tâm</button>
         </div>
       </div>
 
@@ -270,7 +289,7 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(
           <canvas id="mazeCanvas"></canvas>
         </div>
         <div class="legend">
-          <span class="leg"><i class="sw line" style="background:#e11d2e"></i>Tường (1)</span>
+          <span class="leg"><i class="sw line" style="background:#111827"></i>Vạch đen</span>
           <span class="leg"><i class="sw" style="background:#11334d"></i>Đã duyệt</span>
           <span class="leg"><i class="sw line" style="background:#10b981"></i>Ngắn nhất</span>
           <span class="leg"><i class="sw" style="background:#38bdf8"></i>Start</span>
@@ -340,6 +359,16 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(
           <pre id="matBox" class="mat-pre"></pre>
           <div id="cfgBox" class="cfg-box">
             <div id="hwInfo" class="hw-status">L298N · MPU6050: — · ToF: —</div>
+            <div class="ir-bar">
+              <span>Hồng ngoại (L2..R2)</span>
+              <span class="ir-dots">
+                <i id="ir0" class="ir-dot" title="L2 (GPIO10)"></i>
+                <i id="ir1" class="ir-dot" title="L1 (GPIO11)"></i>
+                <i id="ir2" class="ir-dot" title="C (GPIO12)"></i>
+                <i id="ir3" class="ir-dot" title="R1 (GPIO13)"></i>
+                <i id="ir4" class="ir-dot" title="R2 (GPIO14)"></i>
+              </span>
+            </div>
             <div class="cfg-grid">
               <div class="cfg-field"><label>PWM Trái</label><input id="inSL" type="number" min="60" max="255" value="185"></div>
               <div class="cfg-field"><label>PWM Phải</label><input id="inSR" type="number" min="60" max="255" value="185"></div>
@@ -357,20 +386,18 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <script>
-let ROWS = 11, COLS = 15;
+let ROWS = 13, COLS = 13;
 let maze = [];
-let startPos = {r: 1, c: 1};
-let goalPos  = {r: 9, c: 13};
-let robotTarget = {r: 1, c: 1, h: 1};
-let robotAnim   = {r: 1, c: 1, angle: 0}; // angle in radians (0 = East)
+let startPos = {r: 9, c: 1};
+let goalPos  = {r: 3, c: 11};
+let robotTarget = {r: 9, c: 1, h: 1};
+let robotAnim   = {r: 9, c: 1, angle: 0}; // angle in radians (0 = East)
 let heuristic = 0;
 let startHeading = 1;
 let pathCoords = [];
 let exploredCoords = [];
-let tool = 'wall';
+let tool = 'start';
 let running = false;
-let isDrawing = false;
-let drawVal = 1;
 let hoverTarget = null;
 let activeCmdIdx = -1;
 let cfgLoaded = false;
@@ -394,9 +421,20 @@ function setStatus(text, cls = '') {
 
 function setTool(t) {
   tool = t;
-  ['wall','start','goal'].forEach(x => {
+  ['start','goal'].forEach(x => {
     document.getElementById('tool' + x[0].toUpperCase() + x.slice(1)).classList.toggle('active', x === t);
   });
+}
+
+function resetPositions(centerGoal) {
+  if (running) return;
+  startPos = {r: 9, c: 1};
+  goalPos  = centerGoal ? {r: 5, c: 5} : {r: 3, c: 11};
+  robotTarget = {r: startPos.r, c: startPos.c, h: startHeading};
+  robotAnim = {r: startPos.r, c: startPos.c, angle: HEADING_ANGLES[startHeading]};
+  pathCoords = []; exploredCoords = [];
+  document.getElementById('cmpBox').style.display = 'none';
+  setStatus('Sẵn sàng');
 }
 
 function setHeuristic(h) {
@@ -430,17 +468,16 @@ function updateMatrixText() {
 // ============================================================================
 // CANVAS RENDERING (HiDPI RETINA MICROMOUSE VISUALIZER)
 // ============================================================================
-const MAP_W_CM = 84.0;
+const MAP_W_CM = 59.4;
 const MAP_H_CM = 59.4;
-const ROBOT_CM = 8.0;
+const ROBOT_CM = 7.2;
 
 function getLayout() {
-  const w = canvas.clientWidth || 640;
-  const h = canvas.clientHeight || 452;
-  const padL = 28, padT = 24, padR = 14, padB = 18;
+  const w = canvas.clientWidth || 520;
+  const h = canvas.clientHeight || 520;
+  const padL = 26, padT = 24, padR = 14, padB = 14;
   const roomsX = Math.floor(COLS / 2);
   const roomsY = Math.floor(ROWS / 2);
-  // Giữ đúng tỷ lệ vật lý 84.0 x 59.4 cm (ô 14.0 x 14.85 cm)
   const scale = Math.min((w - padL - padR) / MAP_W_CM, (h - padT - padB) / MAP_H_CM);
   const mapPxW = MAP_W_CM * scale;
   const mapPxH = MAP_H_CM * scale;
@@ -472,11 +509,12 @@ function drawMaze() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const L = getLayout();
-  ctx.fillStyle = '#030406';
+  // Nền trắng sạch như bản đồ vạch đen in ra
+  ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, L.w, L.h);
 
-  // Coordinate ruler labels + physical dimension note
-  ctx.fillStyle = '#525b6e';
+  // Coordinate ruler labels
+  ctx.fillStyle = '#64748b';
   ctx.font = '600 10px ui-monospace, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -486,14 +524,9 @@ function drawMaze() {
   for (let i = 0; i < L.roomsY; i++) {
     ctx.fillText(String(i), L.ox - 13, L.oy + (i + 0.5) * L.cellY);
   }
-  ctx.fillStyle = '#475569';
-  ctx.font = '500 9.5px ui-monospace, monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText('84.0 × 59.4 cm (ô 12.0 × 11.88 cm)', L.ox + L.mapPxW, L.oy + L.mapPxH + 11);
-  ctx.textAlign = 'center';
 
   // Subtle room center dots
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
   for (let ry = 0; ry < L.roomsY; ry++) {
     for (let rx = 0; rx < L.roomsX; rx++) {
       ctx.beginPath();
@@ -502,14 +535,48 @@ function drawMaze() {
     }
   }
 
-  // Explored cells (soft translucent blue glow)
-  ctx.fillStyle = 'rgba(14, 116, 174, 0.24)';
+  // Explored cells (soft sky blue tint trên nền trắng)
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.14)';
   for (const [r, c] of exploredCoords) {
     if (r % 2 === 1 && c % 2 === 1) {
       const rx = (c - 1) / 2, ry = (r - 1) / 2;
       ctx.fillRect(L.ox + rx * L.cellX + 3, L.oy + ry * L.cellY + 3, L.cellX - 6, L.cellY - 6);
     }
   }
+
+  // Mê cung vạch đen: vẽ tuyến đen rộng 2 cm dọc theo hành lang thông nhau + ô đích đen đặc
+  ctx.save();
+  const lw = Math.max(10, 2.0 * L.scale);
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'square';
+  ctx.beginPath();
+  for (let r = 1; r < ROWS; r += 2) {
+    for (let c = 2; c < COLS - 1; c += 2) {
+      if (maze[r] && maze[r][c] === 0) {
+        const p1 = roomCenter(r, c - 1, L);
+        const p2 = roomCenter(r, c + 1, L);
+        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+      }
+    }
+  }
+  for (let r = 2; r < ROWS - 1; r += 2) {
+    for (let c = 1; c < COLS; c += 2) {
+      if (maze[r] && maze[r][c] === 0) {
+        const p1 = roomCenter(r - 1, c, L);
+        const p2 = roomCenter(r + 1, c, L);
+        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+      }
+    }
+  }
+  ctx.stroke();
+
+  // Ô đích đen đặc
+  const gp = roomCenter(goalPos.r, goalPos.c, L);
+  const gs = L.cell * 0.62;
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(gp.x - gs / 2, gp.y - gs / 2, gs, gs);
+  ctx.restore();
 
   // Shortest path smooth trajectory polyline
   if (pathCoords.length > 1) {
@@ -535,85 +602,40 @@ function drawMaze() {
   const sPt = roomCenter(startPos.r, startPos.c, L);
   const gPt = roomCenter(goalPos.r, goalPos.c, L);
 
-  // Start badge
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 1.8;
+  // Start badge (rõ nét trên nền trắng)
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.16)';
+  ctx.strokeStyle = '#0284c7';
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(sPt.x, sPt.y, L.cell * 0.28, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#e0f2fe';
-  ctx.font = '700 11px ui-monospace, monospace';
+  ctx.fillStyle = '#0369a1';
+  ctx.font = '800 11px ui-monospace, monospace';
   ctx.fillText('S', sPt.x, sPt.y + 0.5);
 
   // Goal target ring
-  ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
-  ctx.strokeStyle = '#f59e0b';
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+  ctx.strokeStyle = '#d97706';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(gPt.x, gPt.y, L.cell * 0.30, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#fef3c7';
-  ctx.font = '700 11px ui-monospace, monospace';
+  ctx.font = '800 11px ui-monospace, monospace';
   ctx.fillText('G', gPt.x, gPt.y + 0.5);
 
-  // Crisp continuous red walls (Micromouse style — zero floating corner dots)
-  ctx.save();
-  ctx.strokeStyle = '#e11d2e';
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = 'square';
-  ctx.shadowColor = 'rgba(225, 29, 46, 0.45)';
-  ctx.shadowBlur = 4;
-  ctx.beginPath();
+  // Khung viền mảnh cho bản đồ vạch đen
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(L.ox, L.oy, L.mapPxW, L.mapPxH);
 
-  // Horizontal walls (even rows, odd cols)
-  for (let r = 0; r < ROWS; r += 2) {
-    const y = L.oy + (r / 2) * L.cellY;
-    for (let c = 1; c < COLS; c += 2) {
-      if (maze[r] && maze[r][c] === 1) {
-        const x1 = L.ox + ((c - 1) / 2) * L.cellX;
-        ctx.moveTo(x1, y);
-        ctx.lineTo(x1 + L.cellX, y);
-      }
-    }
-  }
-  // Vertical walls (odd rows, even cols)
-  for (let r = 1; r < ROWS; r += 2) {
-    const y1 = L.oy + ((r - 1) / 2) * L.cellY;
-    for (let c = 0; c < COLS; c += 2) {
-      if (maze[r] && maze[r][c] === 1) {
-        const x = L.ox + (c / 2) * L.cellX;
-        ctx.moveTo(x, y1);
-        ctx.lineTo(x, y1 + L.cellY);
-      }
-    }
-  }
-  ctx.stroke();
-  ctx.restore();
-
-  // Hover preview
+  // Hover preview (chỉ chọn ô phòng Start / Goal, khóa cứng tường theo bản đồ đã in)
   if (hoverTarget && !running) {
     const {r, c} = hoverTarget;
-    if (tool === 'wall') {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      if (r % 2 === 0 && c % 2 === 1) {
-        const y = L.oy + (r / 2) * L.cellY;
-        const x1 = L.ox + ((c - 1) / 2) * L.cellX;
-        ctx.moveTo(x1 + 3, y); ctx.lineTo(x1 + L.cellX - 3, y);
-      } else if (r % 2 === 1 && c % 2 === 0) {
-        const x = L.ox + (c / 2) * L.cellX;
-        const y1 = L.oy + ((r - 1) / 2) * L.cellY;
-        ctx.moveTo(x, y1 + 3); ctx.lineTo(x, y1 + L.cellY - 3);
-      }
-      ctx.stroke();
-      ctx.restore();
-    } else if (r % 2 === 1 && c % 2 === 1) {
+    if (r % 2 === 1 && c % 2 === 1) {
       const p = roomCenter(r, c, L);
       ctx.strokeStyle = (tool === 'start') ? '#38bdf8' : '#f59e0b';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.8;
       ctx.strokeRect(p.x - L.cellX * 0.36, p.y - L.cellY * 0.36, L.cellX * 0.72, L.cellY * 0.72);
     }
   }
@@ -667,7 +689,7 @@ function animLoop() {
   requestAnimationFrame(animLoop);
 }
 
-// Hit-test mouse coordinates -> wall segment or room cell
+// Hit-test mouse/touch coordinates -> room cell (khóa cứng tường đã in)
 function hitTest(evt) {
   const rect = canvas.getBoundingClientRect();
   const x = evt.clientX - rect.left;
@@ -678,74 +700,33 @@ function hitTest(evt) {
   const gy = (y - L.oy) / L.cellY;
   if (gx < 0 || gx >= L.roomsX || gy < 0 || gy >= L.roomsY) return null;
 
-  const rx = Math.floor(gx);
-  const ry = Math.floor(gy);
-
-  if (tool !== 'wall') {
-    return {r: ry * 2 + 1, c: rx * 2 + 1};
-  }
-
-  // Find closest inner edge of this room
-  const fx = gx - rx;
-  const fy = gy - ry;
-  const dists = [
-    {d: fy,     r: ry * 2,     c: rx * 2 + 1}, // Top wall
-    {d: 1 - fy, r: ry * 2 + 2, c: rx * 2 + 1}, // Bottom wall
-    {d: fx,     r: ry * 2 + 1, c: rx * 2},     // Left wall
-    {d: 1 - fx, r: ry * 2 + 1, c: rx * 2 + 2}  // Right wall
-  ].sort((a, b) => a.d - b.d);
-
-  const best = dists[0];
-  if (best.d > 0.35) return null;
-  if (best.r <= 0 || best.r >= ROWS - 1 || best.c <= 0 || best.c >= COLS - 1) return null;
-  return {r: best.r, c: best.c};
+  return {r: Math.floor(gy) * 2 + 1, c: Math.floor(gx) * 2 + 1};
 }
 
-function applyHit(hit, isFirst) {
+function applyHit(hit) {
   if (!hit || running) return;
   pathCoords = []; exploredCoords = [];
   document.getElementById('cmpBox').style.display = 'none';
 
-  if (tool === 'wall') {
-    if (isFirst) drawVal = maze[hit.r][hit.c] ? 0 : 1;
-    maze[hit.r][hit.c] = drawVal;
-  } else if (tool === 'start') {
+  if (tool === 'start') {
     startPos = {r: hit.r, c: hit.c};
     robotTarget = {r: hit.r, c: hit.c, h: startHeading};
     robotAnim.r = hit.r; robotAnim.c = hit.c;
   } else if (tool === 'goal') {
     goalPos = {r: hit.r, c: hit.c};
   }
-  updateMatrixText();
 }
 
-canvas.addEventListener('mousedown', (e) => {
-  const hit = hitTest(e);
-  if (hit && tool === 'wall') isDrawing = true;
-  applyHit(hit, true);
-});
-canvas.addEventListener('mousemove', (e) => {
-  hoverTarget = hitTest(e);
-  if (isDrawing && tool === 'wall') applyHit(hoverTarget, false);
-});
+canvas.addEventListener('mousedown', (e) => { applyHit(hitTest(e)); });
+canvas.addEventListener('mousemove', (e) => { hoverTarget = hitTest(e); });
 canvas.addEventListener('mouseleave', () => { hoverTarget = null; });
-window.addEventListener('mouseup', () => { isDrawing = false; });
 
 // Hỗ trợ cảm ứng (Touch) trên điện thoại
 canvas.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 1) return;
   e.preventDefault();
-  const hit = hitTest(e.touches[0]);
-  if (hit && tool === 'wall') isDrawing = true;
-  applyHit(hit, true);
+  applyHit(hitTest(e.touches[0]));
 }, {passive: false});
-canvas.addEventListener('touchmove', (e) => {
-  if (e.touches.length !== 1) return;
-  e.preventDefault();
-  const hit = hitTest(e.touches[0]);
-  if (isDrawing && tool === 'wall') applyHit(hit, false);
-}, {passive: false});
-window.addEventListener('touchend', () => { isDrawing = false; });
 
 // ============================================================================
 // MAZE PRESETS & GENERATOR
@@ -765,24 +746,29 @@ function clearMaze() {
 
 function loadPreset(name = 'classic') {
   if (running) return;
-  const classic = [
-    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1],
-    [1,0,1,1,1,0,1,0,1,1,1,0,1,0,1],
-    [1,0,1,0,0,0,1,0,1,0,0,0,1,0,1],
-    [1,0,1,0,1,1,1,0,1,0,1,1,1,0,1],
-    [1,0,0,0,1,0,0,0,1,0,0,0,1,0,1],
-    [1,1,1,0,1,0,1,1,1,1,1,0,1,1,1],
-    [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
-    [1,0,1,1,1,1,1,0,1,0,1,0,1,0,1],
-    [1,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+  // Cả Map 1 (Tường 3D) và Map 2 (Vạch đen) dùng chung cấu trúc mê cung 6x6 chuẩn theo ảnh mẫu
+  const base6x6 = [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,1,0,0,0,0,0,0,0,1],
+    [1,0,1,0,1,0,1,0,1,1,1,1,1],
+    [1,0,1,0,1,0,1,0,1,0,0,0,0],
+    [1,0,1,1,1,0,1,0,1,0,1,1,1],
+    [1,0,1,0,0,0,1,0,1,0,1,0,1],
+    [1,0,1,0,1,1,1,0,1,0,1,0,1],
+    [1,0,0,0,0,0,1,0,0,0,1,0,1],
+    [1,1,1,1,1,0,1,1,1,1,1,0,1],
+    [0,0,0,0,1,0,1,0,0,0,0,0,1],
+    [1,1,1,0,1,0,1,1,1,1,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1]
   ];
-  maze = classic.map(row => row.slice());
-  startPos = {r: 1, c: 1};
-  goalPos  = (name === 'micromouse') ? {r: 5, c: 7} : {r: ROWS - 2, c: COLS - 2};
-  robotTarget = {r: 1, c: 1, h: startHeading};
-  robotAnim = {r: 1, c: 1, angle: HEADING_ANGLES[startHeading]};
+  ROWS = base6x6.length;
+  COLS = base6x6[0].length;
+  maze = base6x6.map(row => row.slice());
+  startPos = {r: 9, c: 1};
+  goalPos  = (name === 'micromouse') ? {r: 5, c: 5} : {r: 3, c: 11};
+  robotTarget = {r: startPos.r, c: startPos.c, h: startHeading};
+  robotAnim = {r: startPos.r, c: startPos.c, angle: HEADING_ANGLES[startHeading]};
   pathCoords = []; exploredCoords = [];
   document.getElementById('cmpBox').style.display = 'none';
   setStatus('Sẵn sàng');
@@ -834,7 +820,7 @@ function generateRandomMaze() {
 // ============================================================================
 async function callSolve(hVal) {
   const flat = maze.flat().join('');
-  const url = `/api/solve?grid=${flat}&sr=${startPos.r}&sc=${startPos.c}&gr=${goalPos.r}&gc=${goalPos.c}&hd=${startHeading}&h=${hVal}`;
+  const url = `/api/solve?mode=line&rows=${ROWS}&cols=${COLS}&grid=${flat}&sr=${startPos.r}&sc=${startPos.c}&gr=${goalPos.r}&gc=${goalPos.c}&hd=${startHeading}&h=${hVal}`;
   const res = await fetch(url, {method: 'POST'});
   return res.json();
 }
@@ -848,7 +834,7 @@ async function solveAStar() {
   setStatus(d.found ? 'Tìm thấy đường' : 'Không có đường', d.found ? 'ok' : 'err');
   document.getElementById('stTime').textContent = d.computeTimeUs + ' µs';
   const steps = d.found ? Math.floor((d.pathLength - 1) / 2) : 0;
-  document.getElementById('stPath').textContent = d.found ? `${steps} ô (~${Math.round(steps * 11.94)} cm)` : '—';
+  document.getElementById('stPath').textContent = d.found ? `${steps} ô (~${Math.round(steps * 9.9)} cm)` : '—';
   document.getElementById('stExp').textContent  = d.exploredCount + ' nút';
 
   const box = document.getElementById('cmdBox');
@@ -933,6 +919,24 @@ async function stopRobot() {
   setStatus('Đã dừng', 'err');
 }
 
+async function resetAll() {
+  await fetch('/api/reset', {method: 'POST'});
+  running = false;
+  pathCoords = [];
+  exploredCoords = [];
+  activeCmdIdx = -1;
+  startPos = {r: 9, c: 1};
+  goalPos  = {r: 3, c: 11};
+  robotTarget = {r: startPos.r, c: startPos.c, h: startHeading};
+  robotAnim   = {r: startPos.r, c: startPos.c, angle: HEADING_ANGLES[startHeading]};
+  document.getElementById('cmpBox').style.display = 'none';
+  document.getElementById('stTime').textContent = '—';
+  document.getElementById('stPath').textContent = '—';
+  document.getElementById('stExp').textContent  = '—';
+  document.getElementById('cmdBox').innerHTML = '<div style="color:var(--muted);padding:6px 2px;">Nhấn "Tìm đường A*" để tính lộ trình.</div>';
+  setStatus('Sẵn sàng');
+}
+
 async function pollState() {
   try {
     const res = await fetch('/api/state');
@@ -945,7 +949,13 @@ async function pollState() {
     if (hw) {
       const imuStr = d.imu ? `OK (${d.yaw}°)` : 'Chưa cắm';
       const tofStr = d.tof ? 'OK' : 'Chưa cắm';
-      hw.textContent = `L298N · MPU6050: ${imuStr} · ToF: ${tofStr}`;
+      hw.textContent = `Dò line IR · MPU6050: ${imuStr} · ToF: ${tofStr}`;
+    }
+    if (d.ir !== undefined) {
+      for (let i = 0; i < 5; i++) {
+        const dot = document.getElementById('ir' + i);
+        if (dot) dot.classList.toggle('on', ((d.ir >> i) & 1) === 1);
+      }
     }
     if (!cfgLoaded && d.sl !== undefined) {
       document.getElementById('inSL').value = d.sl;

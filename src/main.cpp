@@ -5,6 +5,7 @@
 #include "config.h"
 #include "astar.h"
 #include "imu_mpu6050.h"
+#include "line_sensor.h"
 #include "motor_controller.h"
 #include "web_ui.h"
 
@@ -13,27 +14,34 @@
 // ============================================================================
 WebServer server(80);
 ImuMpu6050 imu;
+LineSensor lineSensor;
 MotorController motors;
 
+int gRows = 13;
+int gCols = 13;
+
+// Map 1 mặc định: đúng 100% mê cung 6x6 (13x13) theo ảnh mẫu
 uint8_t gMaze[MAZE_ROWS][MAZE_COLS] = {
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-    {1,0,0,0,0,0,1,0,0,0,0,0,0,0,1},
-    {1,0,1,1,1,0,1,0,1,1,1,0,1,0,1},
-    {1,0,1,0,0,0,1,0,1,0,0,0,1,0,1},
-    {1,0,1,0,1,1,1,0,1,0,1,1,1,0,1},
-    {1,0,0,0,1,0,0,0,1,0,0,0,1,0,1},
-    {1,1,1,0,1,0,1,1,1,1,1,0,1,1,1},
-    {1,0,0,0,1,0,0,0,0,0,1,0,0,0,1},
-    {1,0,1,1,1,1,1,0,1,0,1,0,1,0,1},
-    {1,0,0,0,0,0,0,0,1,0,0,0,1,0,1},
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+    {1,1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,0,0,0,1,0,0,0,0,0,0,0,1},
+    {1,0,1,0,1,0,1,0,1,1,1,1,1},
+    {1,0,1,0,1,0,1,0,1,0,0,0,0},
+    {1,0,1,1,1,0,1,0,1,0,1,1,1},
+    {1,0,1,0,0,0,1,0,1,0,1,0,1},
+    {1,0,1,0,1,1,1,0,1,0,1,0,1},
+    {1,0,0,0,0,0,1,0,0,0,1,0,1},
+    {1,1,1,1,1,0,1,1,1,1,1,0,1},
+    {0,0,0,0,1,0,1,0,0,0,0,0,1},
+    {1,1,1,0,1,0,1,1,1,1,1,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,1,1,1,1,1,1,1,1,1,1,1}
 };
 
-GridPos gStart = {1, 1};
-GridPos gGoal  = {MAZE_ROWS - 2, MAZE_COLS - 2};
+GridPos gStart = {9, 1};
+GridPos gGoal  = {3, 11};
 Heading gStartHeading = HEADING_EAST;
 
-GridPos gRobotPos = {1, 1};
+GridPos gRobotPos = {9, 1};
 Heading gRobotHeading = HEADING_EAST;
 
 AStarResult gPlan = {};
@@ -83,8 +91,8 @@ void handleRoot() {
 void handleState() {
     const DriveParams& p = motors.getParams();
     String json = "{";
-    json += "\"rows\":" + String(MAZE_ROWS) + ",";
-    json += "\"cols\":" + String(MAZE_COLS) + ",";
+    json += "\"rows\":" + String(gRows) + ",";
+    json += "\"cols\":" + String(gCols) + ",";
     json += "\"sim\":" + String(SIMULATION_MODE ? "true" : "false") + ",";
     json += "\"running\":" + String(gIsRunning ? "true" : "false") + ",";
     json += "\"finished\":" + String(gFinished ? "true" : "false") + ",";
@@ -95,6 +103,8 @@ void handleState() {
     json += "\"imu\":" + String(imu.isReady() ? "true" : "false") + ",";
     json += "\"tof\":" + String(imu.isTofDetected() ? "true" : "false") + ",";
     json += "\"yaw\":" + String(imu.getYawDeg(), 1) + ",";
+    json += "\"ir\":" + String(lineSensor.getBitmask()) + ",";
+    json += "\"lineMode\":" + String(motors.getDriveMode() == DRIVE_MODE_LINE_FOLLOW ? "true" : "false") + ",";
     json += "\"sl\":" + String(p.speedLeft) + ",";
     json += "\"sr\":" + String(p.speedRight) + ",";
     json += "\"st\":" + String(p.speedTurn) + ",";
@@ -128,21 +138,29 @@ void handleSolve() {
         gIsRunning = false;
     }
 
+    if (server.hasArg("mode")) {
+        bool isLine = (server.arg("mode") == "line");
+        motors.setDriveMode(isLine ? DRIVE_MODE_LINE_FOLLOW : DRIVE_MODE_WALL3D);
+    }
+
+    if (server.hasArg("rows")) gRows = constrain(server.arg("rows").toInt(), 3, MAZE_ROWS);
+    if (server.hasArg("cols")) gCols = constrain(server.arg("cols").toInt(), 3, MAZE_COLS);
+
     if (server.hasArg("grid")) {
         String grid = server.arg("grid");
-        if (grid.length() == static_cast<unsigned int>(MAX_CELLS)) {
-            for (int r = 0; r < MAZE_ROWS; ++r) {
-                for (int c = 0; c < MAZE_COLS; ++c) {
-                    gMaze[r][c] = (grid[r * MAZE_COLS + c] == '1') ? 1 : 0;
+        if (grid.length() == static_cast<unsigned int>(gRows * gCols)) {
+            for (int r = 0; r < gRows; ++r) {
+                for (int c = 0; c < gCols; ++c) {
+                    gMaze[r][c] = (grid[r * gCols + c] == '1') ? 1 : 0;
                 }
             }
         }
     }
 
-    if (server.hasArg("sr")) gStart.row = constrain(server.arg("sr").toInt(), 0, MAZE_ROWS - 1);
-    if (server.hasArg("sc")) gStart.col = constrain(server.arg("sc").toInt(), 0, MAZE_COLS - 1);
-    if (server.hasArg("gr")) gGoal.row  = constrain(server.arg("gr").toInt(), 0, MAZE_ROWS - 1);
-    if (server.hasArg("gc")) gGoal.col  = constrain(server.arg("gc").toInt(), 0, MAZE_COLS - 1);
+    if (server.hasArg("sr")) gStart.row = constrain(server.arg("sr").toInt(), 0, gRows - 1);
+    if (server.hasArg("sc")) gStart.col = constrain(server.arg("sc").toInt(), 0, gCols - 1);
+    if (server.hasArg("gr")) gGoal.row  = constrain(server.arg("gr").toInt(), 0, gRows - 1);
+    if (server.hasArg("gc")) gGoal.col  = constrain(server.arg("gc").toInt(), 0, gCols - 1);
     if (server.hasArg("hd")) gStartHeading = static_cast<Heading>(constrain(server.arg("hd").toInt(), 0, 3));
 
     HeuristicType hType = HEURISTIC_MANHATTAN;
@@ -155,7 +173,7 @@ void handleSolve() {
     gFinished = false;
 
     uint32_t t0 = micros();
-    solveAStar(gMaze, gStart, gGoal, gStartHeading, hType, gPlan);
+    solveAStar(gMaze, gRows, gCols, gStart, gGoal, gStartHeading, hType, gPlan);
     gPlan.computeTimeUs = micros() - t0;
 
     printPlanToSerial(gPlan, hType);
@@ -228,6 +246,21 @@ void handleStop() {
     server.send(200, "application/json", "{\"ok\":true}");
 }
 
+void handleReset() {
+    motors.stop();
+    gIsRunning = false;
+    gFinished = false;
+    gCurrentCmdIdx = 0;
+    gPlan.found = false;
+    gPlan.pathLength = 0;
+    gPlan.commandCount = 0;
+    gRobotPos = gStart;
+    gRobotHeading = gStartHeading;
+    imu.resetYaw();
+    Serial.println("[ROBOT] RESET VE TRANG THAI BAN DAU!");
+    server.send(200, "application/json", "{\"ok\":true}");
+}
+
 // ============================================================================
 // SETUP & LOOP
 // ============================================================================
@@ -237,7 +270,9 @@ void setup() {
     Serial.println("\n=== KHOI DONG ROBOT GIAI ME CUNG A* (ESP32-S3) ===");
 
     imu.begin();
-    motors.begin(&imu);
+    lineSensor.begin();
+    motors.begin(&imu, &lineSensor);
+    motors.setDriveMode(DRIVE_MODE_LINE_FOLLOW);
 
     // Phát Wi-Fi AP trực tiếp từ ESP32-S3
     WiFi.mode(WIFI_AP);
@@ -250,13 +285,14 @@ void setup() {
     server.on("/api/solve", HTTP_POST, handleSolve);
     server.on("/api/run", HTTP_POST, handleRun);
     server.on("/api/stop", HTTP_POST, handleStop);
+    server.on("/api/reset", HTTP_POST, handleReset);
     server.on("/api/test", HTTP_POST, handleTestMotor);
     server.on("/api/config", HTTP_POST, handleConfig);
     server.begin();
 
     // Chạy thử A* một lần trên mê cung mẫu để in log Serial kiểm tra
     uint32_t t0 = micros();
-    solveAStar(gMaze, gStart, gGoal, gStartHeading, HEURISTIC_MANHATTAN, gPlan);
+    solveAStar(gMaze, gRows, gCols, gStart, gGoal, gStartHeading, HEURISTIC_MANHATTAN, gPlan);
     gPlan.computeTimeUs = micros() - t0;
     printPlanToSerial(gPlan, HEURISTIC_MANHATTAN);
 }
@@ -264,6 +300,7 @@ void setup() {
 void loop() {
     server.handleClient();
     imu.update();
+    lineSensor.update();
 
     if (gIsRunning) {
         if (motors.update()) {

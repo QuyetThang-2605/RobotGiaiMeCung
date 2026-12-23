@@ -4,10 +4,19 @@
 #include "astar.h"
 #include "config.h"
 #include "imu_mpu6050.h"
+#include "line_sensor.h"
+
+enum DriveMode : uint8_t {
+    DRIVE_MODE_WALL3D      = 0, // Map 1: Chạy theo ô dùng L298N + MPU6050
+    DRIVE_MODE_LINE_FOLLOW = 1  // Map 2: Dò line đen bằng cảm biến hồng ngoại (PD) + MPU6050
+};
 
 class MotorController {
 public:
-    void begin(ImuMpu6050* imu = nullptr);
+    void begin(ImuMpu6050* imu = nullptr, LineSensor* line = nullptr);
+
+    void setDriveMode(DriveMode mode) { driveMode_ = mode; }
+    DriveMode getDriveMode() const { return driveMode_; }
 
     // Bắt đầu thực hiện 1 lệnh lái (non-blocking)
     void startCommand(MotionCmd cmd);
@@ -35,6 +44,8 @@ private:
     };
 
     ImuMpu6050* imu_ = nullptr;
+    LineSensor* line_ = nullptr;
+    DriveMode   driveMode_ = DRIVE_MODE_LINE_FOLLOW;
     DriveParams params_ = {
         DEFAULT_SPEED_FWD_LEFT,
         DEFAULT_SPEED_FWD_RIGHT,

@@ -10,8 +10,8 @@ constexpr float INF_COST = 1e9f;
 constexpr int8_t DR[4] = {-1, 0, 1, 0};
 constexpr int8_t DC[4] = {0, 1, 0, -1};
 
-inline bool isInside(int r, int c) {
-    return r >= 0 && r < MAZE_ROWS && c >= 0 && c < MAZE_COLS;
+inline bool isInside(int r, int c, int rows, int cols) {
+    return r >= 0 && r < rows && c >= 0 && c < cols;
 }
 
 float calcHeuristic(int r1, int c1, int r2, int c2, HeuristicType type) {
@@ -76,6 +76,8 @@ void buildMotionCommands(const AStarResult& pathInfo, Heading startHeading, ASta
 
 bool solveAStar(
     const uint8_t maze[MAZE_ROWS][MAZE_COLS],
+    int rows,
+    int cols,
     GridPos start,
     GridPos goal,
     Heading startHeading,
@@ -88,7 +90,10 @@ bool solveAStar(
     out.commandCount = 0;
     out.computeTimeUs = 0;
 
-    if (!isInside(start.row, start.col) || !isInside(goal.row, goal.col)) {
+    if (rows <= 0 || rows > MAZE_ROWS || cols <= 0 || cols > MAZE_COLS) {
+        return false;
+    }
+    if (!isInside(start.row, start.col, rows, cols) || !isInside(goal.row, goal.col, rows, cols)) {
         return false;
     }
     if (maze[start.row][start.col] != 0 || maze[goal.row][goal.col] != 0) {
@@ -113,8 +118,8 @@ bool solveAStar(
     static GridPos parent[MAZE_ROWS][MAZE_COLS];
     static GridPos revPath[MAX_CELLS];
 
-    for (int r = 0; r < MAZE_ROWS; ++r) {
-        for (int c = 0; c < MAZE_COLS; ++c) {
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
             gScore[r][c] = INF_COST;
             fScore[r][c] = INF_COST;
             hScore[r][c] = calcHeuristic(r, c, goal.row, goal.col, heuristic);
@@ -135,8 +140,8 @@ bool solveAStar(
         float bestF = INF_COST;
         float bestH = INF_COST;
 
-        for (int r = 0; r < MAZE_ROWS; ++r) {
-            for (int c = 0; c < MAZE_COLS; ++c) {
+        for (int r = 0; r < rows; ++r) {
+            for (int c = 0; c < cols; ++c) {
                 if (!inOpen[r][c]) continue;
                 if (fScore[r][c] < bestF - 1e-5f ||
                     (fabsf(fScore[r][c] - bestF) <= 1e-5f && hScore[r][c] < bestH)) {
@@ -184,7 +189,7 @@ bool solveAStar(
             int nr = bestR + DR[dir];
             int nc = bestC + DC[dir];
 
-            if (!isInside(nr, nc)) continue;
+            if (!isInside(nr, nc, rows, cols)) continue;
             if (maze[nr][nc] != 0) continue; // Tường
             if (closed[nr][nc]) continue;
 
